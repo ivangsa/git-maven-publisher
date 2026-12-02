@@ -1032,3 +1032,10 @@ Newest last. Format: date · decision · reason · alternatives rejected.
 - **Token:** this repository has no `docs/git-publisher-token.md`. The requirement is recorded here and in the header of `release-from-notes.yml`. `GIT_PUBLISHER_TOKEN` must be available to environment `maven-central-upload` (the release job passes it into the shared workflow, and the Gradle publish step reads it there). The token's `Contents: write` grant must include `zenwave360/maven-releases`. Environment `git-publisher-snapshots` is unchanged and is not used by the release. D-073's "that repository only" is history for the grant.
 - **Docs:** README already tells users to resolve a release from https://www.zenwave360.io/maven-releases/ in Gradle `pluginManagement`, that repository before `gradlePluginPortal()` (`readme/settings-releases.gradle`). Design section 1 no longer calls the Gradle plugin a second Central deployment. D-111's upload description is marked the later plan.
 - **Rejected:** publishing the Gradle plugin by resolving `0.1.0-SNAPSHOT` of itself from maven-snapshots inside the release job (the tag must publish the plugin built from that tag; the init script already does that for snapshots). Passing `secrets: inherit`. Moving the `uses:` pin to a branch that is not `main`.
+
+## D-119 Central upload is a release input, false by default
+
+- **Date:** 2026-12-02
+- **Context:** D-118 hardcoded `publish-central: false` in `release-from-notes.yml`.
+- **Choice:** `workflow_dispatch` input `publishCentral` (boolean, default `false`), passed as `publish-central`. A maintainer who wants Central sets it to true in the web form or with `gh workflow run release-from-notes.yml -f version=X.Y.Z -f publishCentral=true`. Releases always go to maven-releases. The Gradle plugin job still publishes only to maven-releases (`centralBundle` upload stays the later plan of D-111).
+- **Reason:** Maintainer request: Central is an opt-in per release, not a code change.

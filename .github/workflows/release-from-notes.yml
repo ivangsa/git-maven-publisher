@@ -1,9 +1,9 @@
 name: Release from Notes
 
 # Maintainer-dispatched release (D-072, D-078, D-118). Calls zenwave360/release-workflows release-maven.yml, pinned to a
-# full commit SHA. Secrets are passed by name, never with `secrets: inherit`. Until Maven Central, this publishes only to
-# zenwave360/maven-releases (branch main): the Maven job sets publish-central false, and the Gradle job publishes with
-# this project's own plugin. The gate is still the environment maven-central-upload of this repository: this is the only
+# full commit SHA. Secrets are passed by name, never with `secrets: inherit`. It always publishes to
+# zenwave360/maven-releases (branch main). Input publishCentral (default false, D-119) also uploads the Maven artifacts
+# to Maven Central; the Gradle job publishes only to maven-releases, with this project's own plugin. The gate is still the environment maven-central-upload of this repository: this is the only
 # workflow that names it. GIT_PUBLISHER_TOKEN must be a secret of that environment (not only of git-publisher-snapshots)
 # and the token needs Contents: write on zenwave360/maven-releases. Before the first run (T59b): main requires PRs, the
 # environment has a required reviewer and deploys from main only, and release-notes/release-notes.v<VERSION>.md is
@@ -21,6 +21,11 @@ on:
         required: false
         type: string
         default: ""
+      publishCentral:
+        description: "Also upload the Maven artifacts to Maven Central (autoPublish=false). The Gradle plugin goes only to maven-releases."
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,8 +49,8 @@ jobs:
       version: ${{ inputs.version }}
       development-version: ${{ inputs.developmentVersion }}
       central-environment: maven-central-upload
-      # false: central-publishing-maven-plugin runs with -DskipPublishing=true. The release still goes to maven-releases.
-      publish-central: false
+      # false (default): central-publishing-maven-plugin runs with -DskipPublishing=true. maven-releases always.
+      publish-central: ${{ inputs.publishCentral }}
       publish-git-releases: true
     secrets:
       CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
