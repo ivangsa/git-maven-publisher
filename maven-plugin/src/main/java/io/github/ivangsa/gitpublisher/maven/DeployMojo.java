@@ -1,17 +1,7 @@
 /*
- * Copyright 2026 Ivan Garcia Sainz-Aja
+ * Copyright (c) 2026 ZenWave's Authors and Contributors
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Licensed under the MIT License; see the LICENSE file in the project root.
  */
 package io.github.ivangsa.gitpublisher.maven;
 
@@ -61,6 +51,10 @@ public class DeployMojo extends AbstractMojo {
 
     @Parameter(property = "git-publisher.keepVersions", defaultValue = "-1")
     int keepVersions;
+
+    /** Maven repository asked whether the release of a -SNAPSHOT version exists, so the snapshot is dropped: {@code central} or an https or file URL. Off when unset. */
+    @Parameter(property = "git-publisher.releaseRepository")
+    String releaseRepository;
 
     @Parameter(property = "git-publisher.allowReleases", defaultValue = "false")
     boolean allowReleases;
@@ -145,6 +139,7 @@ public class DeployMojo extends AbstractMojo {
                 serverId,
                 keepSnapshots,
                 keepVersions,
+                releaseRepository,
                 checksumAlgorithms,
                 maxAttempts,
                 workDirectory.toPath().toAbsolutePath().normalize(),

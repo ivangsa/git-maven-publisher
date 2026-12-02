@@ -57,7 +57,7 @@ Every parameter has a user property `git-publisher.<name>`. Set them on the comm
 mvn deploy -Dgit-publisher.branch=snapshots -Dgit-publisher.checksumAlgorithms=SHA-256
 ```
 
-The repository is `git-publisher.repository` (required, `https` or `file` only, no credentials in the URL), for example `-Dgit-publisher.repository=https://github.com/<owner>/<snapshots-repo>.git`. The other parameters are `serverId`, `nojekyll`, `keepSnapshots` (default 3), `keepVersions`, `checksumAlgorithms` (default `SHA-1,MD5`), `maxAttempts`, `workDirectory`, `dryRun`, `skip`, `commitAuthor` and `allowReleases` (release versions fail unless set).
+The repository is `git-publisher.repository` (required, `https` or `file` only, no credentials in the URL), for example `-Dgit-publisher.repository=https://github.com/<owner>/<snapshots-repo>.git`. The other parameters are `serverId`, `nojekyll`, `keepSnapshots` (default 3), `keepVersions`, `releaseRepository`, `checksumAlgorithms` (default `SHA-1,MD5`), `maxAttempts`, `workDirectory`, `dryRun`, `skip`, `commitAuthor` and `allowReleases` (a release version fails unless set; with it set, the release is immutable, see [Releases](#releases)).
 
 ### Reactor builds
 
@@ -67,13 +67,111 @@ A multi-module build makes one commit: every module that binds the goal checks i
 - Success of modules built after the last participant, and of the rest of the CI pipeline, is not guaranteed. A failing module after that point leaves the publication pushed and the build failed.
 - If you need "publish only when everything passed", run the publication as a separate CI stage after validation, as the workflow below does with the `publish` job.
 
+## Publish from Gradle
+
+The Gradle plugin `io.github.ivangsa.git-maven-publisher` is a thin wrapper over `maven-publish`: it applies `maven-publish` itself and never generates artifacts or metadata. Its settings are the `gitMavenPublisher { }` block; the parameters are the same as for Maven.
+
+### Setup
+
+```groovy
+plugins {
+    id 'java-library'
+    id 'io.github.ivangsa.git-maven-publisher' version '0.1.0'
+}
+
+group = 'com.acme'
+version = '1.0-SNAPSHOT'
+
+gitMavenPublisher {
+    repository = 'https://github.com/<owner>/<snapshots-repo>.git'
+    branch = 'snapshots'
+}
+
+publishing {
+    publications {
+        maven(MavenPublication) {
+            from components.java
+        }
+    }
+}
+```
+
+Run the publication:
+
+```sh
+./gradlew publishAllPublicationsToGitPublisherRepository
+```
+
+The task publishes what the build publishes to the repository `gitPublisher`, as one commit, to `branch`. In a multi-project build, run it at the root to publish every subproject in one commit: if any publication fails, nothing is pushed. Run it in one subproject to publish only that subproject. The plugin works with the configuration cache.
+
+A publication task that Gradle skips (`onlyIf { false }`, `enabled = false`) or that does not complete means that nothing is pushed, and the build fails naming the task: a refused push is not reported as success. This differs from Maven, where `skip=true` marks a module as not taking part. To publish only some publications, run just those tasks (or exclude a task with `-x`, which removes it from the publication).
+
+Do not change the actions of a publication task after the task graph is ready (for example in `gradle.taskGraph.whenReady`, or from another task while the build runs): do not add, remove, replace or wrap them. The plugin records a publication as complete only when its own action runs last and directly from Gradle, so after such a change it cannot know that the task completed. Any such change, even an action that succeeds, fails the build and nothing is pushed; the log names the task. Add actions while configuring the task (`tasks.named(...) { doLast { ... } }`), which is supported.
+
+Set the token as described in [Authentication](#authentication). Do not write it into the build script: a value set there is stored with the build configuration. On Gradle 8.x, prefer the environment variable to a `-P` property: Gradle stores every `-P` value in the configuration cache entry (see Authentication).
+
+### Composite builds
+
+With `includeBuild`, the root build and every included build publish on their own: each build has its own transaction and its own push, so one Gradle invocation can produce one commit per build, and a failed publication in an included build does not stop the root build from pushing its own. For an all-or-nothing publication, run the publication task from one build per invocation (for example, a single multi-project build instead of an included build).
+
+### Where the plugin comes from
+
+Releases are supported (`allowReleases`) and immutable (see [Releases](#releases)). This project's own releases go to `zenwave360/maven-releases` for now, served by GitHub Pages at https://www.zenwave360.io/maven-releases/. Maven Central comes later. The plugin is not published to the Gradle Plugin Portal.
+
+Resolve a release of the plugin from that repository. Maven, `pluginRepositories` in the POM or in `settings.xml`:
+
+```xml
+<pluginRepositories>
+  <pluginRepository>
+    <id>zenwave360-maven-releases</id>
+    <url>https://www.zenwave360.io/maven-releases/</url>
+  </pluginRepository>
+</pluginRepositories>
+```
+
+Gradle, `pluginManagement` in `settings.gradle`:
+
+```groovy settings.gradle
+pluginManagement {
+    repositories {
+        maven { url = uri('https://www.zenwave360.io/maven-releases/') }
+        gradlePluginPortal()
+    }
+}
+```
+
+The same URL is a Maven repository for the published jars. Snapshots of the plugin are published to the snapshots repository of this project by the plugin itself, on every push to `develop`. To use one, add the snapshots site before the Plugin Portal in `settings.gradle`, and use the `-SNAPSHOT` version in the `plugins` block:
+
+```groovy settings.gradle
+pluginManagement {
+    repositories {
+        maven { url = uri('https://www.zenwave360.io/maven-snapshots/') }
+        gradlePluginPortal()
+    }
+}
+```
+
+The snapshots repository is branch `main` of `zenwave360/maven-snapshots`, served by GitHub Pages at that URL. A new build is visible about a minute after the push.
+
+## Releases
+
+Set `allowReleases` (Maven property `git-publisher.allowReleases`, Gradle `gitMavenPublisher.allowReleases`) to publish a version that does not end with `-SNAPSHOT`. Without it, a release fails before checkout.
+
+A release version is immutable, as on Maven Central. If the publish branch already has any file under `<groupPath>/<artifactId>/<version>/`, the publication fails before the commit and nothing is pushed. The error names `groupId:artifactId:version`. Publishing the same bytes again fails the same way. A new version of the same artifact is a different directory: it is published, and the artifact-level `maven-metadata.xml` is merged as usual (the new version is appended).
+
+A Maven reactor and a Gradle multi-project build are one publication. If one of the release versions already exists, the whole publication fails and nothing is pushed.
+
+`keepSnapshots`, `keepVersions` and `releaseRepository` apply to `-SNAPSHOT` versions only. They never delete or rewrite a release directory.
+
 ## Authentication
 
-Tokens reach the plugin in one of three ways, in this order: the `settings.xml` server named by `serverId`, the environment variable `GIT_PUBLISHER_TOKEN`, or anonymous (only for `file` repositories). A token never goes on the command line, into the POM, into the remote URL, the Git config or a log line.
+Tokens reach the plugin in one of three ways, in this order: the `settings.xml` server named by `serverId` (Maven), the environment variable `GIT_PUBLISHER_TOKEN`, or anonymous (only for `file` repositories). Gradle reads the environment variable, then the Gradle property `gitPublisherToken` (for example in `~/.gradle/gradle.properties`, never in the project). A token never goes into the POM or build script, into the remote URL, the Git config or a log line.
+
+Do not pass a token with `-P` on the Gradle command line, and prefer the environment variable to `gradle.properties` when you can. On Gradle 8.x, Gradle stores every `-P` value in the configuration cache entry, whether or not the build reads it, so a token passed that way ends up in `.gradle/configuration-cache` (D-096). Gradle 9.x does not store it. If you must use `-P`, run without `--configuration-cache`.
 
 ### Self-publication with GITHUB_TOKEN
 
-For snapshots of a project that publishes to its own repository, the workflow token is enough. It needs `contents: write`, and the job passes it as `GIT_PUBLISHER_TOKEN`:
+For snapshots of a project that publishes to its own repository, the workflow token is enough. It needs `contents: write`, and the job passes it as `GIT_PUBLISHER_TOKEN`. Replace `<groupId>` in the concurrency group with the groupId of the coordinates you publish (this project uses `io.github.ivangsa`); every workflow that publishes those coordinates to the same repository uses the same group:
 
 ```yaml
 name: publish-snapshots
@@ -87,7 +185,7 @@ permissions:
 
 # Serialize every publication of the coordinates of this project, and of every other workflow that publishes them (design section 7).
 concurrency:
-  group: maven-snapshots-${{ github.repository }}
+  group: maven-snapshots-<groupId>
   cancel-in-progress: false
 
 jobs:
@@ -153,7 +251,7 @@ The plugin does not configure Pages.
 
 Publications that touch the same paths must not run at the same time. The plugin does not serialize them; the CI pipeline must:
 
-- Serialize every coordinate that a project produces: all Maven modules of a reactor, and all Gradle publications when that plugin arrives.
+- Serialize every coordinate that a project produces: all Maven modules of a reactor, and all publications of a Gradle build.
 - Cover every workflow that can publish those coordinates, in every repository. A `concurrency` group in one repository does not protect a snapshots repository that another repository also publishes to.
 - Treat shared group-level plugin metadata (the `maven-metadata.xml` of a Maven plugin groupId) as a shared path.
 
@@ -163,10 +261,12 @@ The workflow above does this with one `concurrency` group per snapshots reposito
 
 `keepSnapshots` (default 3) keeps that many builds of each `-SNAPSHOT` directory and deletes older ones. Consumers that cache metadata for a few minutes (raw.githubusercontent.com, the Pages CDN) can read metadata that names a deleted file until the cache expires. That needs more than `keepSnapshots` publications of one snapshot inside the cache window. This is an accepted risk of the MVP: each published tree is internally consistent, and there is no grace period.
 
+`keepVersions` (default unlimited) keeps that many `-SNAPSHOT` versions of each `groupId:artifactId` you publish and deletes the whole directories of the oldest others, ranked by their `lastUpdated`. A version published in the same run is never deleted and counts toward the limit. `releaseRepository` (Maven property `git-publisher.releaseRepository`, Gradle `releaseRepository`; off by default) deletes the `-SNAPSHOT` version `X-SNAPSHOT` once `<repository>/<groupPath>/<artifactId>/X/<artifactId>-X.pom` exists there. Set it to `central` for Maven Central, or to an `https` or `file` URL of another Maven repository (no credentials in the URL). Any doubt keeps the version: a missing file, an error, a timeout, or an HTML page (a login or landing page) all count as "not released", and a failure other than a plain 404 is logged once as a warning. Both options delete everything in that `-SNAPSHOT` version directory, including files you added there. A directory whose version is not a `-SNAPSHOT` is never deleted or rewritten.
+
 ## GitHub hosting limits
 
 GitHub's limits are the ones of whatever serves the branch. For GitHub Pages, the published site may be no larger than 1 GB, the source repository has a recommended limit of 1 GB, the soft bandwidth limit is 100 GB per month, and there is a soft limit of 10 Pages builds per hour. Each publication is a single parentless commit, so the reachable history stays as large as the current content; unreachable objects are removed by GitHub at its own pace.
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE).
+MIT License, see [LICENSE](LICENSE).

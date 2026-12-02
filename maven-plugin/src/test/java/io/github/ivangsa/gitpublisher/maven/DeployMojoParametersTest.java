@@ -1,17 +1,7 @@
 /*
- * Copyright 2026 Ivan Garcia Sainz-Aja
+ * Copyright (c) 2026 ZenWave's Authors and Contributors
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Licensed under the MIT License; see the LICENSE file in the project root.
  */
 package io.github.ivangsa.gitpublisher.maven;
 
@@ -43,6 +33,7 @@ class DeployMojoParametersTest {
         table.put("serverId", new String[] {"git-publisher.serverId", null});
         table.put("keepSnapshots", new String[] {"git-publisher.keepSnapshots", "3"});
         table.put("keepVersions", new String[] {"git-publisher.keepVersions", "-1"});
+        table.put("releaseRepository", new String[] {"git-publisher.releaseRepository", null});
         table.put("allowReleases", new String[] {"git-publisher.allowReleases", "false"});
         table.put("checksumAlgorithms", new String[] {"git-publisher.checksumAlgorithms", "SHA-1,MD5"});
         table.put("maxAttempts", new String[] {"git-publisher.maxAttempts", "5"});

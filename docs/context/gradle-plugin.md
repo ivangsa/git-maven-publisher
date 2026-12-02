@@ -9,7 +9,7 @@ Thin wrapper over the standard `maven-publish` plugin. Never generates artifacts
 
 ## Contract (design §2 Gradle, D-033)
 - Extension `gitMavenPublisher`: `repository`, `branch`, `token` (default env `GIT_PUBLISHER_TOKEN`, then Gradle
-  property `gitPublisherToken`), `username`=`x-access-token`, `keepSnapshots`, `keepVersions`, `allowReleases`,
+  property `gitPublisherToken`), `username`=`x-access-token`, `keepSnapshots`, `keepVersions`, `releaseRepository`, `allowReleases`,
   `maxAttempts`, `dryRun`. All `Property<>` types.
 - Registers Maven repository `gitPublisher` → `<rootBuildDir>/git-publisher/repo` (the core `repositoryDirectory()`).
 - Lifecycle: checkout runs once before any selected publication writes to the local repository. Push runs once, after every
@@ -24,8 +24,12 @@ Thin wrapper over the standard `maven-publish` plugin. Never generates artifacts
 
 ## KMP
 No special handling. Every publication (root, `jvm`, `js`, native) has its own artifactId, `.module` and POM,
-all written to the same repository in one transaction. `.module` files reference timestamped names, so publish in place, never
-re-deploy from a staging copy.
+all written to the same repository in one transaction. `.module` files name `-SNAPSHOT` files and `available-at` modules; the consumer maps
+`-SNAPSHOT` to the timestamp of the module it read (D-088), so every publication of one build must share one timestamp: publish in place in one
+transaction, never re-deploy from a staging copy.
+
+## Publication (T45, D-111, D-118)
+Releases: the `gradle-plugin` job of `release-from-notes.yml` installs the plugin built from the tag (`publishToMavenLocal`), then `gradle-plugin/self-publish.init.gradle` applies that plugin to the same build and publishes the signed jar, sources, javadoc, POM, `.module` and the marker to `zenwave360/maven-releases` (`allowReleases`, checksums MD5 and SHA-1). `centralBundle` remains for a later Central upload; the release job does not call it and has no Central credentials. Snapshots: the same init script publishes to `zenwave360/maven-snapshots` (`SELF_PUBLISH_ALLOW_RELEASES` unset). Composite builds publish once per build (README, design section 2).
 
 ## Tests
 Gradle TestKit: multi-project single commit; failure in any participant → no push, also with `--continue`; `--parallel` never pushes early;

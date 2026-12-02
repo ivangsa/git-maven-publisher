@@ -1,17 +1,7 @@
 /*
- * Copyright 2026 Ivan Garcia Sainz-Aja
+ * Copyright (c) 2026 ZenWave's Authors and Contributors
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Licensed under the MIT License; see the LICENSE file in the project root.
  */
 package io.github.ivangsa.gitpublisher.maven.it;
 
@@ -56,16 +46,24 @@ class ReadmeSnippetsTest {
         assertThat(isCopied("<project>\n  <invented/>\n</project>", corpus)).isFalse();
     }
 
-    /** Text of every fenced code block, without the fences. */
+    /**
+     * Text of every fenced code block, without the fences, except the Gradle ones ({@code groovy} and {@code groovy settings.gradle}
+     * blocks and {@code ./gradlew} commands): those are checked by {@code ReadmeGradleSnippetsTest} (T44, D-094, D-111).
+     */
     static List<String> snippets(String markdown) {
         List<String> snippets = new ArrayList<>();
         StringBuilder current = null;
+        boolean gradle = false;
         for (String line : markdown.replace("\r\n", "\n").split("\n", -1)) {
             if (line.startsWith("```")) {
                 if (current == null) {
                     current = new StringBuilder();
+                    gradle = line.equals("```groovy") || line.equals("```groovy settings.gradle");
                 } else {
-                    snippets.add(current.toString().stripTrailing());
+                    String text = current.toString().stripTrailing();
+                    if (!gradle && !text.startsWith("./gradlew ")) {
+                        snippets.add(text);
+                    }
                     current = null;
                 }
             } else if (current != null) {

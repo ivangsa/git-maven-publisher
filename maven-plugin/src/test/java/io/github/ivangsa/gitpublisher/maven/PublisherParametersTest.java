@@ -1,17 +1,7 @@
 /*
- * Copyright 2026 Ivan Garcia Sainz-Aja
+ * Copyright (c) 2026 ZenWave's Authors and Contributors
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Licensed under the MIT License; see the LICENSE file in the project root.
  */
 package io.github.ivangsa.gitpublisher.maven;
 
@@ -38,6 +28,7 @@ class PublisherParametersTest {
                 null,
                 3,
                 -1,
+                null,
                 "SHA-1,MD5",
                 5,
                 WORK,
@@ -54,6 +45,7 @@ class PublisherParametersTest {
                 "my-server",
                 7,
                 -1,
+                null,
                 "SHA-256, sha-1",
                 2,
                 WORK,
@@ -139,5 +131,20 @@ class PublisherParametersTest {
                 .isEqualTo(List.of("repository"));
         assertThat(a.differencesFrom(a.withBranch("x").withServerId("s")))
                 .containsExactlyInAnyOrder("branch", "serverId");
+    }
+
+    @Test
+    void theReleaseRepositoryIsOffByDefaultCentralByNameOrAUrlAndPartOfTheComparison() throws Exception {
+        PublisherParameters base = params("file:///tmp/remote.git");
+        assertThat(base.toConfig(Credentials.none()).retention().releaseRepository()).isNull();
+        assertThat(base.withReleaseRepository("Central").toConfig(Credentials.none()).retention().releaseRepository())
+                .isEqualTo(io.github.ivangsa.gitpublisher.RetentionPolicy.CENTRAL);
+        assertThat(base.withReleaseRepository("file:///tmp/releases/").toConfig(Credentials.none())
+                        .retention().releaseRepository().toString())
+                .isEqualTo("file:///tmp/releases/");
+        assertThat(base.differencesFrom(base.withReleaseRepository("central"))).isEqualTo(List.of("releaseRepository"));
+        assertThatThrownBy(() -> base.withReleaseRepository("http://example.org/m2").toConfig(Credentials.none()))
+                .isInstanceOf(MojoFailureException.class)
+                .hasMessageContaining("releaseRepository");
     }
 }

@@ -1,17 +1,7 @@
 /*
- * Copyright 2026 Ivan Garcia Sainz-Aja
+ * Copyright (c) 2026 ZenWave's Authors and Contributors
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Licensed under the MIT License; see the LICENSE file in the project root.
  */
 package io.github.ivangsa.gitpublisher;
 
@@ -21,6 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,13 +50,34 @@ final class Retention {
     static List<Path> apply(
             Path root, Iterable<Path> touchedVersionDirectories, RetentionPolicy policy, Set<ChecksumAlgorithm> checksums)
             throws IOException {
+        return apply(root, touchedVersionDirectories, policy, checksums, new ReleaseCheck(PublisherLog.silent()));
+    }
+
+    /** As above; {@code releaseCheck} is shared by the attempts of one publication so each answer is asked once. */
+    static List<Path> apply(
+            Path root,
+            Iterable<Path> touchedVersionDirectories,
+            RetentionPolicy policy,
+            Set<ChecksumAlgorithm> checksums,
+            ReleaseCheck releaseCheck)
+            throws IOException {
         List<Path> deleted = new ArrayList<>();
         Set<Path> seen = new HashSet<>();
+        Set<Path> snapshotDirectories = new LinkedHashSet<>();
         for (Path touched : touchedVersionDirectories) {
             Path dir = root.resolve(touched).normalize();
             if (seen.add(dir) && Files.isDirectory(dir)) {
                 deleted.addAll(applyTo(root, dir, policy.keepSnapshots(), checksums));
+                if (dir.getFileName().toString().endsWith(SNAPSHOT_SUFFIX) && dir.getParent() != null) {
+                    snapshotDirectories.add(dir);
+                }
             }
+        }
+        // then per touched groupId:artifactId: release-aware cleanup and keepVersions (design section 6)
+        Set<Path> artifacts = new LinkedHashSet<>();
+        snapshotDirectories.forEach(dir -> artifacts.add(dir.getParent()));
+        for (Path artifact : artifacts) {
+            deleted.addAll(VersionRetention.apply(root, artifact, snapshotDirectories, policy, checksums, releaseCheck));
         }
         deleted.sort(Comparator.naturalOrder());
         return deleted;

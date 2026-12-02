@@ -1,17 +1,7 @@
 /*
- * Copyright 2026 Ivan Garcia Sainz-Aja
+ * Copyright (c) 2026 ZenWave's Authors and Contributors
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Licensed under the MIT License; see the LICENSE file in the project root.
  */
 package io.github.ivangsa.gitpublisher.maven;
 
@@ -45,6 +35,7 @@ record PublisherParameters(
         String serverId,
         int keepSnapshots,
         int keepVersions,
+        String releaseRepository,
         String checksumAlgorithms,
         int maxAttempts,
         Path workDirectory,
@@ -57,32 +48,37 @@ record PublisherParameters(
     private static final Pattern AUTHOR = Pattern.compile("\\s*([^<>]+?)\\s*<\\s*([^<>\\s]+)\\s*>\\s*");
 
     PublisherParameters withBranch(String value) {
-        return new PublisherParameters(repository, value, nojekyll, serverId, keepSnapshots, keepVersions,
+        return new PublisherParameters(repository, value, nojekyll, serverId, keepSnapshots, keepVersions, releaseRepository,
                 checksumAlgorithms, maxAttempts, workDirectory, dryRun, commitAuthor);
     }
 
     PublisherParameters withServerId(String value) {
-        return new PublisherParameters(repository, branch, nojekyll, value, keepSnapshots, keepVersions,
+        return new PublisherParameters(repository, branch, nojekyll, value, keepSnapshots, keepVersions, releaseRepository,
+                checksumAlgorithms, maxAttempts, workDirectory, dryRun, commitAuthor);
+    }
+
+    PublisherParameters withReleaseRepository(String value) {
+        return new PublisherParameters(repository, branch, nojekyll, serverId, keepSnapshots, keepVersions, value,
                 checksumAlgorithms, maxAttempts, workDirectory, dryRun, commitAuthor);
     }
 
     PublisherParameters withKeepSnapshots(int value) {
-        return new PublisherParameters(repository, branch, nojekyll, serverId, value, keepVersions,
+        return new PublisherParameters(repository, branch, nojekyll, serverId, value, keepVersions, releaseRepository,
                 checksumAlgorithms, maxAttempts, workDirectory, dryRun, commitAuthor);
     }
 
     PublisherParameters withChecksumAlgorithms(String value) {
-        return new PublisherParameters(repository, branch, nojekyll, serverId, keepSnapshots, keepVersions,
+        return new PublisherParameters(repository, branch, nojekyll, serverId, keepSnapshots, keepVersions, releaseRepository,
                 value, maxAttempts, workDirectory, dryRun, commitAuthor);
     }
 
     PublisherParameters withMaxAttempts(int value) {
-        return new PublisherParameters(repository, branch, nojekyll, serverId, keepSnapshots, keepVersions,
+        return new PublisherParameters(repository, branch, nojekyll, serverId, keepSnapshots, keepVersions, releaseRepository,
                 checksumAlgorithms, value, workDirectory, dryRun, commitAuthor);
     }
 
     PublisherParameters withCommitAuthor(String value) {
-        return new PublisherParameters(repository, branch, nojekyll, serverId, keepSnapshots, keepVersions,
+        return new PublisherParameters(repository, branch, nojekyll, serverId, keepSnapshots, keepVersions, releaseRepository,
                 checksumAlgorithms, maxAttempts, workDirectory, dryRun, value);
     }
 
@@ -105,7 +101,8 @@ record PublisherParameters(
                     branch,
                     credentials,
                     workDirectory,
-                    new RetentionPolicy(keepSnapshots, keepVersions),
+                    new RetentionPolicy(keepSnapshots, keepVersions)
+                            .withReleaseRepository(RetentionPolicy.parseReleaseRepository(releaseRepository)),
                     new RetryPolicy(maxAttempts, defaults.baseDelay(), defaults.maxDelay()),
                     author(),
                     dryRun,
@@ -136,6 +133,9 @@ record PublisherParameters(
         }
         if (keepVersions != other.keepVersions) {
             differing.add("keepVersions");
+        }
+        if (!Objects.equals(blankToNull(releaseRepository), blankToNull(other.releaseRepository))) {
+            differing.add("releaseRepository");
         }
         if (!sameAlgorithms(other)) {
             differing.add("checksumAlgorithms");

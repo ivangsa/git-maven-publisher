@@ -1,0 +1,6 @@
+<pluginRepositories>
+  <pluginRepository>
+    <id>zenwave360-maven-releases</id>
+    <url>https://www.zenwave360.io/maven-releases/</url>
+  </pluginRepository>
+</pluginRepositories>
