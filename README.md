@@ -57,7 +57,7 @@ Every parameter has a user property `git-publisher.<name>`. Set them on the comm
 mvn deploy -Dgit-publisher.branch=snapshots -Dgit-publisher.checksumAlgorithms=SHA-256
 ```
 
-The repository is `git-publisher.repository` (required, `https` or `file` only, no credentials in the URL), for example `-Dgit-publisher.repository=https://github.com/<owner>/<snapshots-repo>.git`. The other parameters are `serverId`, `nojekyll`, `keepSnapshots` (default 3), `keepVersions`, `releaseRepository`, `checksumAlgorithms` (default `SHA-1,MD5`), `maxAttempts`, `workDirectory`, `dryRun`, `skip`, `commitAuthor` and `allowReleases` (release versions fail unless set).
+The repository is `git-publisher.repository` (required, `https` or `file` only, no credentials in the URL), for example `-Dgit-publisher.repository=https://github.com/<owner>/<snapshots-repo>.git`. The other parameters are `serverId`, `nojekyll`, `keepSnapshots` (default 3), `keepVersions`, `releaseRepository`, `checksumAlgorithms` (default `SHA-1,MD5`), `maxAttempts`, `workDirectory`, `dryRun`, `skip`, `commitAuthor` and `allowReleases` (a release version fails unless set; with it set, the release is immutable, see [Releases](#releases)).
 
 ### Reactor builds
 
@@ -116,7 +116,31 @@ With `includeBuild`, the root build and every included build publish on their ow
 
 ### Where the plugin comes from
 
-Releases of the plugin are published to Maven Central only (the plugin jar and its plugin marker), not to the Gradle Plugin Portal. The default `gradlePluginPortal()` still resolves them: the Portal redirects a marker it does not hold to Maven Central, so the `plugins { id ... version '0.1.0' }` block of the setup above needs no repository declaration. Snapshots of the plugin are published to the snapshots repository of this project by the plugin itself, on every push to `develop`. To use one, add the snapshots site before the Plugin Portal in `settings.gradle`, and use the `-SNAPSHOT` version in the `plugins` block:
+Releases are supported (`allowReleases`) and immutable (see [Releases](#releases)). This project's own releases go to `zenwave360/maven-releases` for now, served by GitHub Pages at https://www.zenwave360.io/maven-releases/. Maven Central comes later. The plugin is not published to the Gradle Plugin Portal.
+
+Resolve a release of the plugin from that repository. Maven, `pluginRepositories` in the POM or in `settings.xml`:
+
+```xml
+<pluginRepositories>
+  <pluginRepository>
+    <id>zenwave360-maven-releases</id>
+    <url>https://www.zenwave360.io/maven-releases/</url>
+  </pluginRepository>
+</pluginRepositories>
+```
+
+Gradle, `pluginManagement` in `settings.gradle`:
+
+```groovy settings.gradle
+pluginManagement {
+    repositories {
+        maven { url = uri('https://www.zenwave360.io/maven-releases/') }
+        gradlePluginPortal()
+    }
+}
+```
+
+The same URL is a Maven repository for the published jars. Snapshots of the plugin are published to the snapshots repository of this project by the plugin itself, on every push to `develop`. To use one, add the snapshots site before the Plugin Portal in `settings.gradle`, and use the `-SNAPSHOT` version in the `plugins` block:
 
 ```groovy settings.gradle
 pluginManagement {
@@ -128,6 +152,16 @@ pluginManagement {
 ```
 
 The snapshots repository is branch `main` of `zenwave360/maven-snapshots`, served by GitHub Pages at that URL. A new build is visible about a minute after the push.
+
+## Releases
+
+Set `allowReleases` (Maven property `git-publisher.allowReleases`, Gradle `gitMavenPublisher.allowReleases`) to publish a version that does not end with `-SNAPSHOT`. Without it, a release fails before checkout.
+
+A release version is immutable, as on Maven Central. If the publish branch already has any file under `<groupPath>/<artifactId>/<version>/`, the publication fails before the commit and nothing is pushed. The error names `groupId:artifactId:version`. Publishing the same bytes again fails the same way. A new version of the same artifact is a different directory: it is published, and the artifact-level `maven-metadata.xml` is merged as usual (the new version is appended).
+
+A Maven reactor and a Gradle multi-project build are one publication. If one of the release versions already exists, the whole publication fails and nothing is pushed.
+
+`keepSnapshots`, `keepVersions` and `releaseRepository` apply to `-SNAPSHOT` versions only. They never delete or rewrite a release directory.
 
 ## Authentication
 
@@ -227,7 +261,7 @@ The workflow above does this with one `concurrency` group per snapshots reposito
 
 `keepSnapshots` (default 3) keeps that many builds of each `-SNAPSHOT` directory and deletes older ones. Consumers that cache metadata for a few minutes (raw.githubusercontent.com, the Pages CDN) can read metadata that names a deleted file until the cache expires. That needs more than `keepSnapshots` publications of one snapshot inside the cache window. This is an accepted risk of the MVP: each published tree is internally consistent, and there is no grace period.
 
-`keepVersions` (default unlimited) keeps that many `-SNAPSHOT` versions of each `groupId:artifactId` you publish and deletes the whole directories of the oldest others, ranked by their `lastUpdated`. A version published in the same run is never deleted and counts toward the limit. `releaseRepository` (Maven property `git-publisher.releaseRepository`, Gradle `releaseRepository`; off by default) deletes the `-SNAPSHOT` version `X-SNAPSHOT` once `<repository>/<groupPath>/<artifactId>/X/<artifactId>-X.pom` exists there. Set it to `central` for Maven Central, or to an `https` or `file` URL of another Maven repository (no credentials in the URL). Any doubt keeps the version: a missing file, an error, a timeout, or an HTML page (a login or landing page) all count as "not released", and a failure other than a plain 404 is logged once as a warning. Both options delete everything in the version directory, including files you added there.
+`keepVersions` (default unlimited) keeps that many `-SNAPSHOT` versions of each `groupId:artifactId` you publish and deletes the whole directories of the oldest others, ranked by their `lastUpdated`. A version published in the same run is never deleted and counts toward the limit. `releaseRepository` (Maven property `git-publisher.releaseRepository`, Gradle `releaseRepository`; off by default) deletes the `-SNAPSHOT` version `X-SNAPSHOT` once `<repository>/<groupPath>/<artifactId>/X/<artifactId>-X.pom` exists there. Set it to `central` for Maven Central, or to an `https` or `file` URL of another Maven repository (no credentials in the URL). Any doubt keeps the version: a missing file, an error, a timeout, or an HTML page (a login or landing page) all count as "not released", and a failure other than a plain 404 is logged once as a warning. Both options delete everything in that `-SNAPSHOT` version directory, including files you added there. A directory whose version is not a `-SNAPSHOT` is never deleted or rewritten.
 
 ## GitHub hosting limits
 

@@ -33,6 +33,7 @@ class ReadmeGradleSnippetsTest {
     private static final Path README = Path.of("..", "README.md");
     private static final Path SETUP = Path.of("src/test/resources/readme/build.gradle");
     private static final Path SETTINGS = Path.of("src/test/resources/readme/settings.gradle");
+    private static final Path RELEASES_SETTINGS = Path.of("src/test/resources/readme/settings-releases.gradle");
     private static final String SNAPSHOTS_SITE = "https://www.zenwave360.io/maven-snapshots/";
     private static final String REPOSITORY_PLACEHOLDER = "https://github.com/<owner>/<snapshots-repo>.git";
     private static final String BRANCH = "snapshots";
@@ -78,10 +79,12 @@ class ReadmeGradleSnippetsTest {
     }
 
     @Test
-    void thePluginManagementSnippetIsTheSettingsFileThatTheTestRuns() throws IOException {
-        List<String> snippets = fencedBlocks("groovy settings.gradle");
-        assertEquals(1, snippets.size(), "one settings.gradle block in README.md");
-        assertEquals(lineFeeds(Files.readString(SETTINGS, UTF_8)).strip(), snippets.get(0).strip());
+    void thePluginManagementSnippetsAreTheSettingsFiles() throws IOException {
+        List<String> snippets = fencedBlocks("groovy settings.gradle").stream().map(String::strip).toList();
+        assertEquals(2, snippets.size(), "releases and snapshots settings blocks");
+        assertTrue(snippets.contains(lineFeeds(Files.readString(RELEASES_SETTINGS, UTF_8)).strip()));
+        // The snapshots file is the one thePluginManagementSnippetResolvesThePluginByItsIdFromTheMarker runs.
+        assertTrue(snippets.contains(lineFeeds(Files.readString(SETTINGS, UTF_8)).strip()));
     }
 
     /**

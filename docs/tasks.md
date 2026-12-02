@@ -1,6 +1,6 @@
 # Tasks
 
-**Status:** Phase 1 done and reviewed; repo public; T61 branch model on (agents push to `develop`) · Phase 2 done on `develop` (B15-B18b, fix batches BR9-BR12; final re-review 2026-10-25-87257db: SHIP); T45 redefined and done by BR16 (Gradle plugin and marker to Maven Central, snapshot dogfood; Q12 closed, D-111), R35 done by BR16 (Q13 answered: one publication per build), T51 dropped (Q7: releases on demand) · validation cadence D-092 · BR17 failed review verification (R43/R46), fixed by BR18 (D-113) · next: develop → main PR, T32b; Phase 3: B19 done (T47, T48), review 2026-10-25-250f684 FIX FIRST, fixed by BR13 (R36-R40, D-107); R41 fixed by BR14 (D-108, T01 restored); re-review 2026-10-25-20d7325 FIX FIRST: R42 fixed by BR15 (D-109), BR15 re-review pending before B20; BL1 done (license switched to MIT, D-110); BR16 done (D-111); re-review 2026-10-25-a3707d0 FIX FIRST: R43-R45 done (BR17, BR18); re-review 2026-10-25-4de4033 FIX FIRST: R47 fixed by BR19 (D-114); snapshots now on zenwave360/maven-snapshots `main` via GitHub Pages (D-115); re-review 2026-10-25-5dc5581 FIX FIRST: R48-R50 fixed by BR20 (D-116); re-review 2026-10-25-37cb292 FIX FIRST: R50 failed verification, R51 fixed by BR21 (D-115 notes, R50 restored); next: B20
+**Status:** Phase 1 done and reviewed; repo public; T61 branch model on (agents push to `develop`) · Phase 2 done on `develop` (B15-B18b, fix batches BR9-BR12; final re-review 2026-10-25-87257db: SHIP); T45 redefined and done by BR16 (Gradle plugin and marker to Maven Central, snapshot dogfood; Q12 closed, D-111), R35 done by BR16 (Q13 answered: one publication per build), T51 dropped (Q7: releases on demand) · validation cadence D-092 · BR17 failed review verification (R43/R46), fixed by BR18 (D-113) · next: develop → main PR, T32b; Phase 3: B19 done (T47, T48), review 2026-10-25-250f684 FIX FIRST, fixed by BR13 (R36-R40, D-107); R41 fixed by BR14 (D-108, T01 restored); re-review 2026-10-25-20d7325 FIX FIRST: R42 fixed by BR15 (D-109), BR15 re-review pending before B20; BL1 done (license switched to MIT, D-110); BR16 done (D-111); re-review 2026-10-25-a3707d0 FIX FIRST: R43-R45 done (BR17, BR18); re-review 2026-10-25-4de4033 FIX FIRST: R47 fixed by BR19 (D-114); snapshots now on zenwave360/maven-snapshots `main` via GitHub Pages (D-115); re-review 2026-10-25-5dc5581 FIX FIRST: R48-R50 fixed by BR20 (D-116); re-review 2026-10-25-37cb292 FIX FIRST: R50 failed verification, R51 fixed by BR21 (D-115 notes, R50 restored); next: B20 · A1, A3 done (D-117, release immutability; this project's releases at https://www.zenwave360.io/maven-releases/ until Central) · A4 done (D-118), `release-from-notes.yml` pinned to release-workflows main e85018d: `release-from-notes.yml` publishes only to zenwave360/maven-releases, not to Maven Central
 
 ## Batches
 
@@ -64,6 +64,8 @@ Plan revision 2026-10-24 (D-032..D-039): BR4, BP1 and BP2 run before B04; B05 (T
 | BR21 | R51 (D-111, D-084, D-094, D-112 and D-116 notes name the Pages URL and the history; D-116 R49/R50 reworded; R50 restored) | mechanic | docs | no (docs-only fix verified by the orchestrator) | done |
 | B20 | T49 | implementer | maven-plugin, gradle-plugin | | todo |
 | B21 | T50, T52 (T51 dropped, Q7) | mechanic | testing | yes (end of Phase 3) | todo |
+| A | A1, A3 | implementer | core, docs | | done (D-117) |
+| A4 | A4 | implementer | workflows, docs | | done (D-118), pinned to release-workflows e85018d |
 | manual | T33 | maintainer | - | | after T32b (self-publication part after the repo is public, D-074); not dispatched to an agent |
 
 Legend: `[ ]` todo · `[x]` done · `[-]` dropped by the maintainer · `[?]` blocked on a question in `docs/questions.md` · `[!]` failed review verification (see linked review).
@@ -552,3 +554,15 @@ From [review 2026-10-25-37cb292](reviews/2026-10-25-37cb292.md) (re-review of BR
   Reword D-116's R50 bullet: every publication force-pushes a parentless commit (design §4), not only the first, and D-115 does not record the acceptance; record it.
   Reword D-116's R49 sentence about release-workflows (it does not invoke git-maven-publisher): say what keeps `.nojekyll` on the branch.
   Done when: no decision outside a "Revised by"/history note says this project is published to `gh-pages` or consumed from raw.githubusercontent.com or `www.zenwave.io`, R50 is ticked again, and the full build passes.
+
+## Releases on the Git repository (D-117)
+
+- [x] A1 Release immutability
+  A publication that contains a non-SNAPSHOT version fails before the commit, and nothing is pushed, when any file of `<groupPath>/<artifactId>/<version>/` already exists on the publish branch. The error names `groupId:artifactId:version`. The check is in core, so Maven and Gradle share it. The artifact-level `maven-metadata.xml` is still merged (the new version is appended). One existing release fails the whole reactor or multi-project publication. `keepSnapshots`, `keepVersions` and release-aware cleanup never delete or rewrite a non-SNAPSHOT version directory.
+  Done when: `ReleaseImmutabilityTest` and `VersionRetentionTest` pass, and a snapshot publication still pushes.
+- [x] A3 Document releases
+  README: releases are supported (`allowReleases`) and immutable; this project's own releases go to `zenwave360/maven-releases` (https://www.zenwave360.io/maven-releases/) until Maven Central; Maven `pluginRepositories` and Gradle `pluginManagement` show how to resolve the plugin from that repository. Decision D-117.
+  Done when: `ReadmeSnippetsTest` and `ReadmeGradleSnippetsTest` pass.
+- [x] A4 Release workflow publishes only to maven-releases (D-118)
+  `release-from-notes.yml` job `release` passes `publish-central: false`, `publish-git-releases: true` and `GIT_PUBLISHER_TOKEN` to `release-maven.yml`. The `uses:` pin stays `3c40e27` until the owner merges those inputs to release-workflows `main` (TODO on the job). The first release `0.1.0` is published by this plugin's `0.1.0-SNAPSHOT` from https://www.zenwave360.io/maven-snapshots/. Job `gradle-plugin` publishes the signed plugin jar, sources, javadoc, POM, `.module` and the marker to `zenwave360/maven-releases` with this plugin (`allowReleases`, MD5 and SHA-1) and no Central credentials. Environment `maven-central-upload` stays. `GIT_PUBLISHER_TOKEN` must be on that environment and have `Contents: write` on `zenwave360/maven-releases`.
+  Done when: the workflow YAML parses, its `run` blocks pass `bash -n`, and a local `file://` publication of a non-SNAPSHOT version lands the plugin jar and the marker in Maven layout.

@@ -85,6 +85,9 @@ final class GitPublication implements Publication {
                 if (attempt > 1) {
                     replayOntoRemote(oursContent);
                 }
+                // Before retention and the commit: a release already on the branch fails the whole publication (D-117).
+                ReleaseImmutability.rejectExisting(git, expectedSha, info, ours.paths(), config.branch());
+
                 Set<String> deletedPaths = new TreeSet<>();
                 for (Path path : Retention.apply(
                         repositoryDirectory, touched, config.retention(), config.checksumAlgorithms(),
