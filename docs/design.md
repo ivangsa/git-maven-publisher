@@ -39,7 +39,7 @@ The Gradle adapter is a separate Gradle build in `gradle-plugin/` (D-002), Phase
 | `keepSnapshots` | `git-publisher.keepSnapshots` | `3` | ≥ 1 |
 | `keepVersions` | `git-publisher.keepVersions` | `-1` (unlimited) | Phase 3. Versions published now are never dropped and count toward N (D-107). |
 | `releaseRepository` | `git-publisher.releaseRepository` | none (off) | Phase 3, release-aware cleanup (D-106, D-107). `central` or an `https`/`file` URL of a Maven repository; no credentials, query or fragment in the URL (D-109). |
-| `allowReleases` | `git-publisher.allowReleases` | `false` | Release version fails fast otherwise. |
+| `allowReleases` | `git-publisher.allowReleases` | `false` | Release version fails fast otherwise. With it set, releases are published and immutable (D-117). |
 | `checksumAlgorithms` | `git-publisher.checksumAlgorithms` | `SHA-1,MD5` | Passed to Resolver (`aether.checksums.algorithms`). |
 | `maxAttempts` | `git-publisher.maxAttempts` | `5` | |
 | `workDirectory` | `git-publisher.workDirectory` | `${session.executionRootDirectory}/target/git-publisher` | |
@@ -85,7 +85,7 @@ gitMavenPublisher {
     keepSnapshots = 3                                         // Property<Int>
     keepVersions = -1                                         // Property<Int>, Phase 3
     releaseRepository = "central"                             // Property<String>, optional, off when unset; "central" or an https/file URL (D-107)
-    allowReleases = false
+    allowReleases = false                                     // true publishes releases; one already on the branch fails the whole build (D-117)
     maxAttempts = 5
     dryRun = false
 }
@@ -153,7 +153,7 @@ interface PublisherLog { void info(String m); void warn(String m); void debug(St
 ```
 
 Internals (not API): `GitRemote` (fetch/push with lease), `TreeMaterializer`, `ChangeRecorder`, `OverlayReplay`,
-`MetadataModel` (read/write, for retention and integrity), `Retention`, `IntegrityCheck`, `ChecksumWriter`.
+`MetadataModel` (read/write, for retention and integrity), `Retention`, `ReleaseImmutability`, `IntegrityCheck`, `ChecksumWriter`.
 
 Git layout: object store in `workDirectory/git` (bare JGit repo, no remote configured), served tree in `workDirectory/repo`.
 No `.git` inside the served tree, no URL or credentials written to any Git config. Fetch and push pass the URL per call.
@@ -164,13 +164,15 @@ No `.git` inside the served tree, no URL or credentials written to any Git confi
 2. Adapter runs the native deploy into `repo/` (exactly once).
 3. `publish()`:
    1. `ChangeRecorder`: diff `repo/` against `expectedSha` tree → `ours` = added/modified paths with content (before retention).
-   2. Retention for touched coordinates (§6). Regenerate checksums of every rewritten metadata file (§5).
+   2. Release immutability (D-117), then retention for touched coordinates (§6). Regenerate checksums of every rewritten metadata file (§5). A non-SNAPSHOT version that already has any file on the branch fails here: no commit, no push, no further attempt.
    3. `IntegrityCheck` (§5). Violation = bug → fail, never push.
    4. Build tree from `repo/` (DirCache + ObjectInserter), commit with **no parents**, message:
       `Publish <coords...>` + blank line + `source: <sha>`.
    5. Push `RemoteRefUpdate(force=true, expectedOldObjectId = expectedSha or zeroId)`, together with a second update that force-moves `refs/publisher/tree` to the new root tree, **without a lease** (`expectedOldObjectId` unset). The tree ref is a transfer hint, not a lease: without it JGit resends the whole tree for a parentless commit (D-020). The push is **atomic** (`Transport.setPushAtomic`), so a branch update rejected by the lease moves no ref and the hint never points at a failed publication; if the server does not support atomic pushes the hint is skipped (D-060). Only the branch status decides (D-027): when the atomic push is refused for a reason other than the lease (for example the remote refuses the hint ref and aborts the transaction), the branch is pushed again alone with the same lease, and the hint is left for a later publication (D-068). A branch status other than OK, UP_TO_DATE or the lease failure (protected branch, hook, size limit, non-fast-forward denial) is a permanent refusal: fail fast with the remote's reason and the hint that the branch must allow force pushes (D-060).
    6. Branch update `OK` → done, whatever the status of the tree ref (it may be missing, stale or rejected, for example when the branch was created by hand; the next push repairs it). Branch `REJECTED_REMOTE_CHANGED` / lease failure → back-off, re-fetch, `OverlayReplay` (§7), go to 3.ii.
-      Transport `IOException` → back-off and retry within the same budget. Auth failure → fail fast. Replay conflict → fail fast (§7).
+      Transport `IOException` → back-off and retry within the same budget. Auth failure → fail fast. Replay conflict → fail fast (§7). An existing release version → fail fast (D-117).
+
+**Release immutability (D-117).** On every attempt, after replay and before retention, the publication is rejected when a non-SNAPSHOT version it contains already has any file under `<groupPath>/<artifactId>/<version>/` in the branch tree (`expectedSha`, or the tip just fetched). The publication contains that version when `PublishInfo.coordinates` lists `groupId:artifactId:version` not ending in `-SNAPSHOT`, or when an added or modified path is an artifact file of that directory (`<artifactId>-<version>` followed by end, `.` or `-`). The `PublishException` names every such `groupId:artifactId:version`. Maven reactor modules and Gradle projects of one build are one `publish()` call, so one existing release fails the whole publication and nothing is pushed. The artifact-level `maven-metadata.xml` is whatever the native deploy wrote (a new version appended to the versions already in the checkout) and is not itself a version directory. A version directory that does not exist yet is published, including when older releases of the same artifact are already on the branch. Publishing the same bytes again still fails.
 
 ## 5. Metadata rules
 
@@ -205,6 +207,7 @@ Runs per touched `g:a:v-SNAPSHOT` directory, inside the same commit.
   "Exists" is defined precisely (D-107): for `file:` a regular file; for `https` a `HEAD` whose final answer, after following redirects, has status 200 and a content type that is not HTML (`text/html`, `application/xhtml+xml`). Anything else is doubt and keeps the version: 404, other statuses, an HTML page (login or landing pages), timeouts and errors. One HTTP client with the default proxy selector serves a publication and every answer is remembered across the retry attempts; a failure other than a plain 404 is logged once as a warning, without the URL's query.
   A release repository URL with a query or a fragment is a configuration error (D-109): the POM path is appended to the URL's path, so it cannot be carried through a query.
 - Non-timestamped files are never deleted by *build* retention (`keepSnapshots`). `keepVersions` and release-aware cleanup remove whole version directories: the V-level `maven-metadata.xml` and its checksums, plain `artifactId-X-SNAPSHOT.jar` files and any file a user put inside the directory go with them. Loose files next to the version directories, release directories and the A-level metadata file stay.
+- A non-SNAPSHOT version directory is never deleted or rewritten (D-117). `keepSnapshots` returns without reading a directory whose name does not end with `-SNAPSHOT`. `keepVersions` and release-aware cleanup list only `-SNAPSHOT` directories, so a release directory stays byte for byte (artifacts, checksums, a version-level `maven-metadata.xml`, any file a user put there), including when that directory is passed in the touched set. The artifact-level metadata file is not part of the version directory; retention may still rewrite it when it drops snapshot versions.
 
 ## 7. Concurrency contract, retry and lease
 
@@ -233,7 +236,7 @@ Independent publishers with disjoint paths sharing one destination repository. L
 | path changed to the same bytes as ours (for example `.nojekyll` on two first publications) | keep, no conflict |
 | path changed or deleted with different content | **conflict** |
 
-- Checksum files are ordinary paths under the same rule. Then retention, checksums and `IntegrityCheck` run again (§4 3.ii).
+- Checksum files are ordinary paths under the same rule. Then §4 step 3.ii runs again: release immutability (D-117), retention, checksums and `IntegrityCheck`.
 - Conflict → `PublishException`, no retry, nothing pushed. The message lists every conflicting path and says that publications
   sharing these paths must be serialized externally (design §7).
 - After `maxAttempts` lease failures → `PublishException` with the last rejection reason. Nothing partial is ever pushed.

@@ -15,7 +15,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -239,5 +241,53 @@ class VersionRetentionTest {
         Retention.apply(root, List.of(dir("3.0")), new RetentionPolicy(3, 2), ALGORITHMS);
 
         assertThat(directories()).containsExactlyInAnyOrder("2.0-SNAPSHOT", "3.0-SNAPSHOT");
+    }
+
+    @Test
+    void keepSnapshotsKeepVersionsAndReleaseCleanupNeverDeleteOrRewriteAReleaseDirectory() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            deploy("org.acme", "3.0", "2026-10-24T12:0" + i + ":00Z");
+        }
+        deploy("org.acme", "1.0", "2026-10-24T10:00:00Z");
+        deploy("org.acme", "2.0", "2026-10-24T11:00:00Z");
+        release("org/acme", "1.0"); // drops 1.0-SNAPSHOT; 2.0-SNAPSHOT is left for keepVersions
+
+        Path releaseDir = root.resolve(ARTIFACT).resolve("1.0");
+        Path otherRelease = root.resolve(ARTIFACT).resolve("9.0");
+        Files.createDirectories(releaseDir);
+        Files.createDirectories(otherRelease);
+        Files.writeString(releaseDir.resolve("lib-1.0.pom"), "<project>1.0</project>");
+        Files.writeString(releaseDir.resolve("lib-1.0.jar"), "release-jar");
+        Files.writeString(releaseDir.resolve("lib-1.0.jar.sha1"), "not-a-real-checksum");
+        Files.writeString(releaseDir.resolve("lib-1.0-20260101.120000-1.jar"), "looks-like-a-snapshot-build");
+        Files.writeString(releaseDir.resolve("maven-metadata.xml"), "release-metadata-1.0");
+        Files.writeString(releaseDir.resolve("notes.txt"), "user file");
+        Files.writeString(otherRelease.resolve("lib-9.0.pom"), "<project>9.0</project>");
+        Map<String, String> releaseBefore = textFiles(releaseDir);
+        Map<String, String> otherBefore = textFiles(otherRelease);
+
+        List<Path> deleted = Retention.apply(
+                root,
+                List.of(dir("3.0"), ARTIFACT.resolve("1.0"), ARTIFACT.resolve("9.0")),
+                new RetentionPolicy(1, 1).withReleaseRepository(releases.toUri()),
+                ALGORITHMS);
+
+        assertThat(deleted).isNotEmpty();
+        assertThat(deleted).noneMatch(path -> path.startsWith(ARTIFACT.resolve("1.0")) || path.startsWith(ARTIFACT.resolve("9.0")));
+        assertThat(directories()).contains("3.0-SNAPSHOT", "1.0", "9.0").doesNotContain("1.0-SNAPSHOT", "2.0-SNAPSHOT");
+        assertThat(textFiles(releaseDir)).isEqualTo(releaseBefore);
+        assertThat(textFiles(otherRelease)).isEqualTo(otherBefore);
+        assertThat(Files.readString(releaseDir.resolve("lib-1.0-20260101.120000-1.jar")))
+                .isEqualTo("looks-like-a-snapshot-build");
+    }
+
+    private static Map<String, String> textFiles(Path directory) throws Exception {
+        Map<String, String> files = new TreeMap<>();
+        try (Stream<Path> walk = Files.walk(directory)) {
+            for (Path file : walk.filter(Files::isRegularFile).toList()) {
+                files.put(directory.relativize(file).toString().replace('\\', '/'), Files.readString(file));
+            }
+        }
+        return files;
     }
 }
