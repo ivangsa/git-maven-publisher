@@ -1,10 +1,13 @@
 name: Release from Notes
 
-# Maintainer-dispatched release (D-072, D-078). Calls zenwave360/release-workflows release-maven.yml, pinned to a full commit
-# SHA (main at 3c40e27). Secrets are passed by name, never with `secrets: inherit`. The Central gate is the environment
-# maven-central-upload of this repository: this is the only workflow that names it. Before the first run (T59b): main
-# requires PRs, the environment has a required reviewer and deploys from main only, and release-notes/release-notes.v<VERSION>.md
-# is committed to main.
+# Maintainer-dispatched release (D-072, D-078, D-118). Calls zenwave360/release-workflows release-maven.yml, pinned to a
+# full commit SHA. Secrets are passed by name, never with `secrets: inherit`. Until Maven Central, this publishes only to
+# zenwave360/maven-releases (branch main): the Maven job sets publish-central false, and the Gradle job publishes with
+# this project's own plugin. The gate is still the environment maven-central-upload of this repository: this is the only
+# workflow that names it. GIT_PUBLISHER_TOKEN must be a secret of that environment (not only of git-publisher-snapshots)
+# and the token needs Contents: write on zenwave360/maven-releases. Before the first run (T59b): main requires PRs, the
+# environment has a required reviewer and deploys from main only, and release-notes/release-notes.v<VERSION>.md is
+# committed to main.
 
 on:
   workflow_dispatch:
@@ -29,6 +32,12 @@ concurrency:
 jobs:
   release:
     # The reusable workflow's jobs ask for these; the caller's grant is the ceiling. Nothing here publishes by itself.
+    # TODO: move the pin below to the release-workflows main SHA that contains publish-central, publish-git-releases,
+    # git-publisher-version and the GIT_PUBLISHER_TOKEN secret. The owner merges that (branch feature/git-releases) to
+    # main first. 3c40e27 does not have these inputs yet, so a dispatch before the pin moves will be rejected.
+    # Bootstrapping: the first release 0.1.0 is published by this plugin's own 0.1.0-SNAPSHOT, which the shared workflow
+    # resolves from https://www.zenwave360.io/maven-snapshots/ (git-publisher-version's default). Later releases can name
+    # a non-SNAPSHOT git-publisher-version, resolved from https://www.zenwave360.io/maven-releases/.
     permissions:
       contents: write
       pull-requests: write
@@ -38,19 +47,22 @@ jobs:
       version: ${{ inputs.version }}
       development-version: ${{ inputs.developmentVersion }}
       central-environment: maven-central-upload
+      # false: central-publishing-maven-plugin runs with -DskipPublishing=true. The release still goes to maven-releases.
+      publish-central: false
+      publish-git-releases: true
     secrets:
       CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
       CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
       SIGN_KEY: ${{ secrets.SIGN_KEY }}
       SIGN_KEY_PASS: ${{ secrets.SIGN_KEY_PASS }}
+      GIT_PUBLISHER_TOKEN: ${{ secrets.GIT_PUBLISHER_TOKEN }}
 
-  # Gradle plugin to Maven Central (D-083, D-111; no Plugin Portal account). Runs after the Maven release job and uploads a second
-  # Central deployment: the plugin jar and its marker (io.github.ivangsa.git-maven-publisher.gradle.plugin), signed with the same
-  # key. publishingType is USER_MANAGED, like autoPublish false on the Maven side: the maintainer publishes both deployments in the
-  # Central Portal, the core deployment first (the plugin depends on core). Users resolve the release through the default
-  # gradlePluginPortal(), which redirects marker requests that exist only on Central to Maven Central.
-  # It builds the tag v<version> that release-maven created. The version is the one of the root pom.xml, which the Gradle build
-  # reads (D-085). Secrets are passed by name, only to the steps that need them.
+  # Gradle plugin to zenwave360/maven-releases (D-118; no Plugin Portal, no Central Portal). Runs after the Maven release
+  # job. It builds the tag v<version> that release-maven created (the Gradle build reads the root pom.xml, D-085), installs
+  # that plugin into the local repository, then applies it to the same build. One commit carries the signed plugin jar,
+  # sources, javadoc, POM, .module and the marker io.github.ivangsa.git-maven-publisher.gradle.plugin. allowReleases is
+  # set, and the publisher's checksums are its default, MD5 and SHA-1. The token is only in the publish step.
+  # Users resolve the release from https://www.zenwave360.io/maven-releases/ before gradlePluginPortal() (README).
   gradle-plugin:
     needs: release
     runs-on: ubuntu-latest
@@ -83,39 +95,31 @@ jobs:
       - name: Install core into the local Maven repository
         run: ./mvnw -B -ntp install -DskipTests -Dinvoker.skip=true
 
-      # The Gradle build signs with the in-memory key of SIGN_KEY / SIGN_KEY_PASS (never written to disk) and zips the staging
-      # repository into the Central Portal bundle. No Central credentials here.
-      - name: Build the signed Central bundle of the Gradle plugin
+      # No token and no signing key. Installs the plugin built from this tag so the next step can put it on an init-script
+      # classpath. The jar that gets published is the one this build produces, not the copy in the local repository.
+      - name: Install the Gradle plugin built from this tag
+        run: ./gradlew -p gradle-plugin publishToMavenLocal
+
+      # Signs in memory (SIGN_KEY is never written to disk) and publishes with the plugin just installed. allowReleases
+      # because the version does not end with -SNAPSHOT. Checksums are the publisher default, MD5 and SHA-1. The token
+      # is only in this step; this job has no Central credentials.
+      - name: Publish the Gradle plugin and its marker to maven-releases
         env:
           SIGN_KEY: ${{ secrets.SIGN_KEY }}
           SIGN_KEY_PASS: ${{ secrets.SIGN_KEY_PASS }}
-        run: ./gradlew -p gradle-plugin centralBundle
-
-      # Central Portal API: POST /api/v1/publisher/upload, bearer token = base64(username:token). The header goes to curl on
-      # stdin, not on the command line. publishingType=USER_MANAGED: the deployment waits in the Portal until it is published by hand.
-      - name: Upload the bundle to the Central Portal
-        env:
-          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
-          CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
-          RELEASE_VERSION: ${{ inputs.version }}
+          GIT_PUBLISHER_TOKEN: ${{ secrets.GIT_PUBLISHER_TOKEN }}
+          PLUGIN_VERSION: ${{ inputs.version }}
+          SELF_PUBLISH_REPOSITORY: https://github.com/zenwave360/maven-releases.git
+          SELF_PUBLISH_BRANCH: main
+          SELF_PUBLISH_ALLOW_RELEASES: "true"
         run: |
-          bundle="gradle-plugin/build/central-bundle/git-maven-publisher-gradle-plugin-${RELEASE_VERSION}-central-bundle.zip"
-          bearer="$(printf '%s:%s' "${CENTRAL_USERNAME}" "${CENTRAL_TOKEN}" | base64 -w0)"
-          echo "::add-mask::${bearer}"
-          if ! printf 'header = "Authorization: Bearer %s"\n' "${bearer}" | curl --silent --show-error --fail-with-body --max-time 600 \
-            --config - \
-            --request POST \
-            --form "bundle=@${bundle}" \
-            --output deployment-id.txt \
-            "https://central.sonatype.com/api/v1/publisher/upload?name=git-maven-publisher-gradle-plugin-${RELEASE_VERSION}&publishingType=USER_MANAGED"; then
-            echo "Central upload failed; its answer:" >&2
-            cat deployment-id.txt >&2 || true
-            echo >&2
+          if [ -z "${GIT_PUBLISHER_TOKEN}" ]; then
+            echo "GIT_PUBLISHER_TOKEN is not set" >&2
             exit 1
           fi
-          deployment_id="$(cat deployment-id.txt)"
-          echo "Uploaded; Central deployment id: ${deployment_id}"
-          {
-            echo "### Gradle plugin deployment uploaded"
-            echo "Central deployment id: ${deployment_id}. Publish the core deployment first, then this one, in the Central Portal."
-          } >> "${GITHUB_STEP_SUMMARY}"
+          if [ -z "${SIGN_KEY}" ]; then
+            echo "SIGN_KEY is not set: the release publication must be signed" >&2
+            exit 1
+          fi
+          ./gradlew -p gradle-plugin -I "${GITHUB_WORKSPACE}/gradle-plugin/self-publish.init.gradle" \
+            publishAllPublicationsToGitPublisherRepository

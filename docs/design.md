@@ -23,8 +23,9 @@ The Gradle adapter is a separate Gradle build in `gradle-plugin/` (D-002), Phase
 - Maven Wrapper pinned to 3.10.x. `--release 17`, any JDK ≥ 17 can build. JUnit 5, AssertJ.
 - Full build = `./mvnw verify` from the root (all modules, all unit tests, ITs and invoker ITs), plus `./mvnw install` and `./gradlew -p gradle-plugin build` once the Gradle build exists. No Docker needed.
 - Three artifacts are published for the first release (T32a): parent, core and Maven plugin. The Gradle plugin jar and its plugin marker
-  (`io.github.ivangsa.git-maven-publisher:io.github.ivangsa.git-maven-publisher.gradle.plugin`) are a second Central deployment of the same release
-  (T45, D-111); there is no Gradle Plugin Portal publication. Snapshots of the Gradle plugin go to the snapshots repository, published by the plugin itself.
+  (`io.github.ivangsa.git-maven-publisher:io.github.ivangsa.git-maven-publisher.gradle.plugin`) are published in the same release
+  (T45, D-111). Until Maven Central, both go to `zenwave360/maven-releases` only (D-117, D-118), not to the Central Portal and not to the
+  Gradle Plugin Portal. Snapshots of the Gradle plugin go to the snapshots repository, published by the plugin itself.
 
 ## 2. Public configuration
 

@@ -24,6 +24,12 @@ if (pomVersion.isEmpty()) {
 
 group = 'io.github.ivangsa'
 version = pomVersion
+// Local proof of a release publication while the pom is still -SNAPSHOT (A4, D-118). CI does not set this: the release
+// job builds the tag, whose pom already carries the release version. versionSyncCheck still requires the pom version.
+def publishVersionOverride = providers.gradleProperty('gitMavenPublisher.publishVersion').orNull
+if (publishVersionOverride != null && !publishVersionOverride.trim().isEmpty()) {
+    version = publishVersionOverride.trim()
+}
 
 repositories {
     // core is installed by `./mvnw install` before this build runs (D-075).
