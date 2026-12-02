@@ -99,6 +99,11 @@ final class ReleaseImmutability {
             return;
         }
         String fileName = path.substring(fileSlash + 1);
+        // Artifact-level metadata and its checksums (<groupPath>/<artifactId>/maven-metadata.xml*) are not a version
+        // directory, even when the last two segments look like <artifactId>/<version> of artifact "maven".
+        if (fileName.startsWith("maven-metadata")) {
+            return;
+        }
         String version = path.substring(versionSlash + 1, fileSlash);
         String artifactId = path.substring(artifactSlash + 1, versionSlash);
         String groupPath = path.substring(0, artifactSlash);
