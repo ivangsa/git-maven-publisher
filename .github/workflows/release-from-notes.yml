@@ -32,9 +32,6 @@ concurrency:
 jobs:
   release:
     # The reusable workflow's jobs ask for these; the caller's grant is the ceiling. Nothing here publishes by itself.
-    # TODO: move the pin below to the release-workflows main SHA that contains publish-central, publish-git-releases,
-    # git-publisher-version and the GIT_PUBLISHER_TOKEN secret. The owner merges that (branch feature/git-releases) to
-    # main first. 3c40e27 does not have these inputs yet, so a dispatch before the pin moves will be rejected.
     # Bootstrapping: the first release 0.1.0 is published by this plugin's own 0.1.0-SNAPSHOT, which the shared workflow
     # resolves from https://www.zenwave360.io/maven-snapshots/ (git-publisher-version's default). Later releases can name
     # a non-SNAPSHOT git-publisher-version, resolved from https://www.zenwave360.io/maven-releases/.
@@ -42,7 +39,7 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
-    uses: zenwave360/release-workflows/.github/workflows/release-maven.yml@3c40e2706b34b436b2c6e6dbaa431fed329c5f0a # main at 3c40e27
+    uses: zenwave360/release-workflows/.github/workflows/release-maven.yml@e85018dce5b7cbfbcc2b567542086ccb92a90ae1 # main at e85018d
     with:
       version: ${{ inputs.version }}
       development-version: ${{ inputs.developmentVersion }}
