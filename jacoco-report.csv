@@ -1,0 +1,52 @@
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+git-maven-publisher Maven plugin,io.github.ivangsa.gitpublisher.maven,ReleaseGuard,0,14,0,4,0,3,0,3,0,1
+git-maven-publisher Maven plugin,io.github.ivangsa.gitpublisher.maven,PublisherParameters,54,502,11,33,11,56,12,27,1,16
+git-maven-publisher Maven plugin,io.github.ivangsa.gitpublisher.maven,ReactorPublisher,132,0,8,0,27,0,7,0,3,0
+git-maven-publisher Maven plugin,io.github.ivangsa.gitpublisher.maven,CredentialsResolver,6,123,6,22,3,26,5,12,0,3
+git-maven-publisher Maven plugin,io.github.ivangsa.gitpublisher.maven,DeployMojo,140,0,4,0,21,0,5,0,3,0
+git-maven-publisher Maven plugin,io.github.ivangsa.gitpublisher.maven,SourceCommit,8,40,4,4,1,11,3,2,0,1
+git-maven-publisher Maven plugin,io.github.ivangsa.gitpublisher.maven,MavenPublisherLog,21,0,0,0,9,0,4,0,4,0
+git-maven-publisher Maven plugin,io.github.ivangsa.gitpublisher.maven,ProjectArtifacts,4,133,5,13,1,30,5,6,0,2
+git-maven-publisher Maven plugin,io.github.ivangsa.gitpublisher.maven,NativeDeploy,50,0,0,0,12,0,1,0,1,0
+git-maven-publisher Maven plugin,io.github.ivangsa.gitpublisher.maven,ParticipantFinder,0,147,0,22,0,26,0,16,0,5
+git-maven-publisher Maven plugin,io.github.ivangsa.gitpublisher.maven,ReactorTransaction.Entry,8,39,0,2,2,4,1,4,1,3
+git-maven-publisher Maven plugin,io.github.ivangsa.gitpublisher.maven,ReactorTransaction,18,105,0,16,4,22,2,11,2,3
+git-maven-publisher core,io.github.ivangsa.gitpublisher,GitRemote.PushRejectedException,0,4,0,0,0,2,0,1,0,1
+git-maven-publisher core,io.github.ivangsa.gitpublisher,ReleaseImmutability,10,371,24,60,4,82,24,25,0,7
+git-maven-publisher core,io.github.ivangsa.gitpublisher,PublisherLog.new PublisherLog() {...},1,5,0,0,1,3,1,3,1,3
+git-maven-publisher core,io.github.ivangsa.gitpublisher,PublishConfig,11,192,7,29,1,40,5,18,0,5
+git-maven-publisher core,io.github.ivangsa.gitpublisher,ChangeRecorder,0,143,0,10,0,28,0,8,0,3
+git-maven-publisher core,io.github.ivangsa.gitpublisher,IntegrityCheck,26,568,7,60,9,111,7,45,0,18
+git-maven-publisher core,io.github.ivangsa.gitpublisher,GitRemote.PushOutcome.LeaseFailed,0,6,0,0,0,1,0,1,0,1
+git-maven-publisher core,io.github.ivangsa.gitpublisher,ChecksumAlgorithm,0,75,0,0,0,14,0,7,0,7
+git-maven-publisher core,io.github.ivangsa.gitpublisher,OverlayReplay,0,190,0,18,0,40,0,12,0,3
+git-maven-publisher core,io.github.ivangsa.gitpublisher,RetentionPolicy,29,99,7,19,8,19,5,14,1,5
+git-maven-publisher core,io.github.ivangsa.gitpublisher,PublishResult,0,36,0,0,0,7,0,1,0,1
+git-maven-publisher core,io.github.ivangsa.gitpublisher,TreeCommitter,0,116,0,2,0,25,0,3,0,2
+git-maven-publisher core,io.github.ivangsa.gitpublisher,VersionRetention,15,314,6,34,5,57,7,24,1,10
+git-maven-publisher core,io.github.ivangsa.gitpublisher,XmlNode,51,395,8,28,15,97,11,30,3,19
+git-maven-publisher core,io.github.ivangsa.gitpublisher,MetadataModel.SnapshotVersion,0,15,0,0,0,1,0,1,0,1
+git-maven-publisher core,io.github.ivangsa.gitpublisher,GitPublisher,5,126,1,5,3,25,1,5,0,3
+git-maven-publisher core,io.github.ivangsa.gitpublisher,ReleaseCheck,40,277,10,32,14,56,11,17,1,6
+git-maven-publisher core,io.github.ivangsa.gitpublisher,Retention.Build,0,16,0,0,0,4,0,2,0,2
+git-maven-publisher core,io.github.ivangsa.gitpublisher,RetryPolicy,0,55,0,6,0,11,0,5,0,2
+git-maven-publisher core,io.github.ivangsa.gitpublisher,Credentials.Token,0,84,2,8,0,17,2,10,0,7
+git-maven-publisher core,io.github.ivangsa.gitpublisher,GitPublication,25,481,5,45,5,96,5,32,0,12
+git-maven-publisher core,io.github.ivangsa.gitpublisher,MetadataModel.Snapshot,0,12,0,0,0,1,0,1,0,1
+git-maven-publisher core,io.github.ivangsa.gitpublisher,FileTrees.new SimpleFileVisitor() {...},2,13,1,1,1,6,1,3,0,3
+git-maven-publisher core,io.github.ivangsa.gitpublisher,MetadataModel.Plugin,0,12,0,0,0,1,0,1,0,1
+git-maven-publisher core,io.github.ivangsa.gitpublisher,PublishInfo,0,20,0,0,0,5,0,1,0,1
+git-maven-publisher core,io.github.ivangsa.gitpublisher,PublishException,0,9,0,0,0,4,0,2,0,2
+git-maven-publisher core,io.github.ivangsa.gitpublisher,Credentials,0,8,0,0,0,2,0,2,0,2
+git-maven-publisher core,io.github.ivangsa.gitpublisher,TreeCommitter.Commit,0,9,0,0,0,1,0,1,0,1
+git-maven-publisher core,io.github.ivangsa.gitpublisher,GitRemote,24,300,5,27,5,63,5,23,0,11
+git-maven-publisher core,io.github.ivangsa.gitpublisher,Retention,0,318,2,30,0,60,2,22,0,8
+git-maven-publisher core,io.github.ivangsa.gitpublisher,Credentials.None,0,8,0,0,0,2,0,2,0,2
+git-maven-publisher core,io.github.ivangsa.gitpublisher,ChecksumWriter,9,83,0,8,2,14,0,7,0,3
+git-maven-publisher core,io.github.ivangsa.gitpublisher,ChangeRecorder.Changes,0,36,0,0,0,7,0,3,0,3
+git-maven-publisher core,io.github.ivangsa.gitpublisher,GitRemote.PushOutcome.Pushed,0,3,0,0,0,1,0,1,0,1
+git-maven-publisher core,io.github.ivangsa.gitpublisher,MetadataModel.Level,0,21,0,0,0,4,0,1,0,1
+git-maven-publisher core,io.github.ivangsa.gitpublisher,TreeMaterializer,15,73,5,5,2,17,4,2,0,1
+git-maven-publisher core,io.github.ivangsa.gitpublisher,MetadataModel,20,543,4,32,7,106,5,57,1,43
+git-maven-publisher core,io.github.ivangsa.gitpublisher,FileTrees,11,21,2,2,4,7,1,3,0,2
+git-maven-publisher core,io.github.ivangsa.gitpublisher,PublisherLog,0,4,0,0,0,1,0,1,0,1
